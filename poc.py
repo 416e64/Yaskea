@@ -39,7 +39,8 @@ def stream(mb: float | int = 1, data: bytes | None = None) -> tuple:
 
 
 def secret(rounds: int = 1, _key: bytes | None = None) -> tuple:
-    """It generates a key of N blocks (each block is 128 bytes of either 0-127 or 128-255) if a _key is not provided.
+    """It generates a key of N blocks (each block is 128 bytes of either 0-127 or
+    128-255) if a _key is not provided.
     It calculates the associated magic number."""
 
     if _key is None:
@@ -60,7 +61,9 @@ def secret(rounds: int = 1, _key: bytes | None = None) -> tuple:
 
     _length = HALF * rounds
     _forward = tuple(enumerate(tuple(n * HALF for n in range(rounds)), 2))
-    _reverse = tuple(reversed(_forward))  # precomputed tables used for loop optimization
+    _reverse = tuple(
+        reversed(_forward),
+    )  # precomputed tables used for loop optimization
     _magic = 0
     i = _length
     j = 1
@@ -76,18 +79,42 @@ def secret(rounds: int = 1, _key: bytes | None = None) -> tuple:
     return _key, _length, _magic, _forward, _reverse
 
 
-def substitution(value: int, _key: bytearray, i: int, j: int, _full: int, _half: int) -> int:
-    """Byte substitution based on the subkey indexes/values as a reversible bipartite lookup table"""
+def substitution(
+    value: int,
+    _key: bytearray,
+    i: int,
+    j: int,
+    _full: int,
+    _half: int,
+) -> int:
+    """Byte substitution based on the subkey indexes/values as a reversible bipartite
+    lookup table"""
 
     if _key[i] < _half:  # check if the subkey is lower or upper range
-        return (_key.index(value, i, j) - i + _half) if value < _half else _key[i + value - _half]
+        return (_key.index(value, i, j) - i + _half) if value < _half else _key[
+            i + value - _half
+        ]
     else:
         return _key[i + value] if value < _half else _key.index(value, i, j) - i
 
 
-def rotation(yt: int, zt: int, y: int, z: int, bt: int, q: int, ic: int, _key: bytearray, k1: int, k2: int,
-             subkey: bytearray, _half: int, _full: int) -> bytearray:
-    """Mutates the current key block for the next byte cycle. It uses the subkey buffer to reduce allocations."""
+def rotation(
+    yt: int,
+    zt: int,
+    y: int,
+    z: int,
+    bt: int,
+    q: int,
+    ic: int,
+    _key: bytearray,
+    k1: int,
+    k2: int,
+    subkey: bytearray,
+    _half: int,
+    _full: int,
+) -> bytearray:
+    """Mutates the current key block for the next byte cycle. It uses the subkey
+    buffer to reduce allocations."""
 
     # indexes for rotation and swap
     k3 = ((yt := substitution(yt, _key, k1, k2, _full, _half)) + z) % _half
@@ -141,8 +168,10 @@ def rotation(yt: int, zt: int, y: int, z: int, bt: int, q: int, ic: int, _key: b
     return subkey  # final subkey for next byte
 
 
-def encrypt(data: bytearray, _size: int, _key: bytearray,
-            _length: int, _magic: int, _forward: tuple) -> None:
+def encrypt(
+    data: bytearray, _size: int, _key: bytearray,
+    _length: int, _magic: int, _forward: tuple,
+) -> None:
     # initial state
     _full = FULL
     _half = HALF
@@ -177,7 +206,21 @@ def encrypt(data: bytearray, _size: int, _key: bytearray,
         y = _magic + c
         yt = y % _full
         x = (x + yt) % _full
-        _key[k1: k2] = rotation(yt, zt, y, z, bt, q, ic, _key, k1, k2, subkey, _half, _full)
+        _key[k1: k2] = rotation(
+            yt,
+            zt,
+            y,
+            z,
+            bt,
+            q,
+            ic,
+            _key,
+            k1,
+            k2,
+            subkey,
+            _half,
+            _full,
+        )
         q = (x + 2) * (c + 3)
 
         if (i := (i + 1) % _half) == 0:
@@ -185,8 +228,10 @@ def encrypt(data: bytearray, _size: int, _key: bytearray,
             k2 = k1 + _half
 
 
-def decrypt(data: bytearray, _size: int, _key: bytearray,
-            _length: int, _magic: int, _reverse: tuple) -> None:
+def decrypt(
+    data: bytearray, _size: int, _key: bytearray,
+    _length: int, _magic: int, _reverse: tuple,
+) -> None:
     # initial state
     _full = FULL
     _half = HALF
@@ -205,7 +250,9 @@ def decrypt(data: bytearray, _size: int, _key: bytearray,
 
         # byte processing
         for r, j in _reverse:
-            byte = (substitution(byte, _key, j, j + _half, _full, _half) - p - r) % _full
+            byte = (
+                (substitution(byte, _key, j, j + _half, _full, _half) - p - r) % _full
+            )
             b += byte
 
         data[n] = byte  # plain byte
@@ -222,7 +269,21 @@ def decrypt(data: bytearray, _size: int, _key: bytearray,
         y = _magic + c
         yt = y % _full
         x = (x + yt) % _full
-        _key[k1: k2] = rotation(yt, zt, y, z, bt, q, ic, _key, k1, k2, subkey, _half, _full)
+        _key[k1: k2] = rotation(
+            yt,
+            zt,
+            y,
+            z,
+            bt,
+            q,
+            ic,
+            _key,
+            k1,
+            k2,
+            subkey,
+            _half,
+            _full,
+        )
         q = (x + 2) * (c + 3)
 
         if (i := (i + 1) % _half) == 0:
@@ -230,9 +291,12 @@ def decrypt(data: bytearray, _size: int, _key: bytearray,
             k2 = k1 + _half
 
 
-def run(fun: Callable, _input: bytes, _size: int, _key: bytes,
-        _length: int, _magic: int, table: tuple) -> bytes:
-    """Run the cipher flow (encryption/decryption forward and reversed pass) and prints the execution time"""
+def run(
+    fun: Callable, _input: bytes, _size: int, _key: bytes,
+    _length: int, _magic: int, table: tuple,
+) -> bytes:
+    """Run the cipher flow (encryption/decryption forward and reversed pass) and
+    prints the execution time"""
 
     output = bytearray(_input)
     _ = perf_counter()
@@ -258,7 +322,13 @@ def frequency(plain: bytes, cipher: bytes, _size: int, _hex: bool = False) -> No
         f2 = Counter(cipher[:_size])
 
     if verbose:
-        print(f"Plain frequency:  {sorted(f1.items())}\nCipher frequency: {sorted(f2.items())}".replace("'", ""))
+        print(
+            f"Plain frequency:  {sorted(f1.items())}\nCipher frequency: "
+            f"{sorted(f2.items())}".replace(
+                "'",
+                "",
+            ),
+        )
 
 
 if __name__ == "__main__":
