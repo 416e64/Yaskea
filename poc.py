@@ -181,21 +181,23 @@ def encrypt(
     x = (_magic + c) % _full
     q = (x + 2) * (c + 3)
     mt = _magic = _magic - q
-    subkey = bytearray(_half)
+    r = True
+    s = bytearray(_half)
 
     for n, byte in enumerate(data):
         p = _magic + (x := substitution(x, _key, k1, k2, _full, _half))
-        b = byte
+        a = b = byte
 
         # byte processing
-        for r, j in _forward:
-            byte = (byte + p + r) % _full
+        for t, j in _forward:
+            byte = (byte + p + t) % _full
             b += (byte := substitution(byte, _key, j, j + _half, _full, _half))
 
         bt = data[n] = (byte + p + 1) % _full  # cipher byte
         z = b + q
         zt = z % _full
         ic = i ^ c
+        ac = a ^ c
 
         if (_magic := _magic - zt - 1) < _full:
             mt = _magic = mt + _magic + 1
@@ -206,26 +208,31 @@ def encrypt(
         y = _magic + c
         yt = y % _full
         x = (x + yt) % _full
-        _key[k1: k2] = rotation(
-            yt,
-            zt,
-            y,
-            z,
-            bt,
-            q,
-            ic,
-            _key,
-            k1,
-            k2,
-            subkey,
-            _half,
-            _full,
-        )
-        q = (x + 2) * (c + 3)
 
         if (i := (i + 1) % _half) == 0:
             k1 = k2 % _length
             k2 = k1 + _half
+            r = True
+
+        if r and (ac % 2 == 0):
+            r = False
+            _key[k1: k2] = rotation(
+                yt,
+                zt,
+                y,
+                z,
+                bt,
+                q,
+                ic,
+                _key,
+                k1,
+                k2,
+                s,
+                _half,
+                _full,
+            )
+
+        q = (x + 2) * (c + 3)
 
 
 def decrypt(
@@ -241,7 +248,8 @@ def decrypt(
     x = (_magic + c) % _full
     q = (x + 2) * (c + 3)
     mt = _magic = _magic - q
-    subkey = bytearray(_half)
+    r = True
+    s = bytearray(_half)
 
     for n, byte in enumerate(data):
         p = _magic + (x := substitution(x, _key, k1, k2, _full, _half))
@@ -249,16 +257,17 @@ def decrypt(
         b = byte = (byte - p - 1) % _full
 
         # byte processing
-        for r, j in _reverse:
+        for t, j in _reverse:
             byte = (
-                (substitution(byte, _key, j, j + _half, _full, _half) - p - r) % _full
+                (substitution(byte, _key, j, j + _half, _full, _half) - p - t) % _full
             )
             b += byte
 
-        data[n] = byte  # plain byte
+        a = data[n] = byte  # plain byte
         z = b + q
         zt = z % _full
         ic = i ^ c
+        ac = a ^ c
 
         if (_magic := _magic - zt - 1) < _full:
             mt = _magic = mt + _magic + 1
@@ -269,26 +278,31 @@ def decrypt(
         y = _magic + c
         yt = y % _full
         x = (x + yt) % _full
-        _key[k1: k2] = rotation(
-            yt,
-            zt,
-            y,
-            z,
-            bt,
-            q,
-            ic,
-            _key,
-            k1,
-            k2,
-            subkey,
-            _half,
-            _full,
-        )
-        q = (x + 2) * (c + 3)
 
         if (i := (i + 1) % _half) == 0:
             k1 = k2 % _length
             k2 = k1 + _half
+            r = True
+
+        if r and (ac % 2 == 0):
+            r = False
+            _key[k1: k2] = rotation(
+                yt,
+                zt,
+                y,
+                z,
+                bt,
+                q,
+                ic,
+                _key,
+                k1,
+                k2,
+                s,
+                _half,
+                _full,
+            )
+
+        q = (x + 2) * (c + 3)
 
 
 def run(
