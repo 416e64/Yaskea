@@ -209,11 +209,6 @@ def encrypt(
         yt = y % _full
         x = (x + yt) % _full
 
-        if (i := (i + 1) % _half) == 0:
-            k1 = k2 % _length
-            k2 = k1 + _half
-            r = True
-
         if r and (ac % 2 == 0):
             r = False
             _key[k1: k2] = rotation(
@@ -233,6 +228,11 @@ def encrypt(
             )
 
         q = (x + 2) * (c + 3)
+
+        if (i := (i + 1) % _half) == 0:
+            k1 = k2 % _length
+            k2 = k1 + _half
+            r = True
 
 
 def decrypt(
@@ -279,11 +279,6 @@ def decrypt(
         yt = y % _full
         x = (x + yt) % _full
 
-        if (i := (i + 1) % _half) == 0:
-            k1 = k2 % _length
-            k2 = k1 + _half
-            r = True
-
         if r and (ac % 2 == 0):
             r = False
             _key[k1: k2] = rotation(
@@ -303,6 +298,11 @@ def decrypt(
             )
 
         q = (x + 2) * (c + 3)
+
+        if (i := (i + 1) % _half) == 0:
+            k1 = k2 % _length
+            k2 = k1 + _half
+            r = True
 
 
 def run(
